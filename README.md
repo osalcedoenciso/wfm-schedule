@@ -1,23 +1,19 @@
 # T1 Support WFM Scheduler
 
-A standalone, browser-based workforce management tool for the Colombia Tier 1 Support team. It handles the chat rotation schedule, gap coverage, and leave substitution. No server, build step, or installs.
+A friendly scheduling tool for the Colombia Tier 1 Support team: chat rotation, gap coverage, and leave substitution.
 
-## Files
+## 👉 [Open the live site](https://osalcedoenciso.github.io/wfm-schedule/)
 
-- `index.html` — open this in your browser
-- `styles.css` — styling
-- `script.js` — scheduling, coverage, and substitution logic
+Click the link above to use the tool right in your browser. Nothing to install.
 
-Keep all three files in the same folder; the HTML loads the other two by relative path.
+> If the link shows a 404 page, GitHub Pages hasn't been switched on for this repo yet: go to **Settings → Pages**, choose **Deploy from a branch → main → / (root)**, and save. The site appears about a minute later.
 
-## How to run
+## What's in this repo
 
-Open `index.html` directly in a browser. For a local server instead:
+- [`index.html`](index.html): the page you open
+- [`styles.css`](styles.css): the look and feel
+- [`script.js`](script.js): the scheduling logic
 
-```bash
-python3 -m http.server 8080
-```
+## Run it on your own computer
 
-## Notes
-
-Data is stored in your browser, so it stays on your machine.
+Download the repo (**Code → Download ZIP**), unzip it, and double-click `index.html`. Keep all the files together in the same folder.
