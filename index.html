@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>T1 Support WFM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="app">
+  <div>
+    <h1>T1 Support · WFM Scheduler</h1>
+    <div class="sub" id="headerSub">Chat rotation, gap coverage &amp; risk — live view</div>
+  </div>
+  <div class="hgroup">
+    <div class="clock" id="clockDisplay">--:--</div>
+    <select class="tzsel" id="tzSelect"></select>
+    <button class="editbtn" id="editModeBtn">Edit mode</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button data-view="live" class="active">Live status</button>
+  <button data-view="calendar">Rotation calendar</button>
+  <button data-view="archive" class="locked-tab" style="display:none;">Archive</button>
+  <button data-view="gaps" class="locked-tab" style="display:none;">Gap &amp; risk</button>
+  <button data-view="roster" class="locked-tab" style="display:none;">Roster &amp; settings</button>
+</nav>
+
+<main>
+
+  <!-- LIVE STATUS -->
+  <div class="view active" id="view-live">
+    <div id="liveBanners"></div>
+    <div class="grid2">
+      <div class="card">
+        <h2 id="liveWeekTitle">This week's rotation</h2>
+        <div id="liveRoles"></div>
+      </div>
+      <div class="card">
+        <h2>Gap &amp; overnight coverage right now</h2>
+        <div id="liveGapAgents"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Mark someone out</h2>
+      <p class="note" style="margin-bottom:10px;">Core rotation agents get two options: <strong>Out today</strong> is advisory only — it shows a 💡 suggested-change note in the calendar but doesn't touch the real lineup, good for a one-off day. <strong>Out rest of week</strong> actually runs the full substitution (promotes the next backup, sources a new Backup 2 or does a whole-week swap if two roles are out at once) and sets up payback once they're back — same engine as a full Leave entry in Roster &amp; Settings. Gap-coverage agents (Aaron, Dante) are a simple same-day flag since they're not part of the backup chain.</p>
+      <div id="oooControls"></div>
+    </div>
+  </div>
+
+  <!-- ROTATION CALENDAR -->
+  <div class="view" id="view-calendar">
+    <div class="card">
+      <div class="flexbetween">
+        <h2 style="margin:0;">10-week chat rotation</h2>
+        <div>
+          <button class="small" id="genMoreBtn">Generate next 10 weeks</button>
+        </div>
+      </div>
+      <p class="note">Times shown in <span id="calTzLabel">CST</span> (adjusts automatically for daylight saving — each row uses the correct offset for its own week). Row highlighted = current week. Edit mode lets you change any assignment inline. Weeks that have already ended move automatically to the <strong>Archive</strong> tab.</p>
+      <div style="overflow-x:auto;">
+      <table id="calendarTable">
+        <thead><tr><th>Week</th><th>Primary</th><th>Backup 1</th><th>Backup 2 / early gap</th><th>Notes</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+    </div>
+    <div class="card assumption">
+      <strong>✅ Dates corrected:</strong> the 8/31 week is now filled in (Santiago primary) using the corrected master schedule. All 10 weeks now run back-to-back with no gaps: 7/27 → 9/28. That also means <strong>9/28 (Week 10, Andres primary)</strong> is the genuine last week of the cycle as documented — not a one-off swap as previously flagged — and the new cycle correctly begins 10/05 with Lucy, per your instructions.
+    </div>
+  </div>
+
+  <!-- ARCHIVE -->
+  <div class="view" id="view-archive">
+    <div class="card">
+      <div class="flexbetween">
+        <h2 style="margin:0;">Past weeks</h2>
+        <input type="text" id="archiveSearch" placeholder="Filter by name or week…" style="max-width:220px;">
+      </div>
+      <p class="note">A week moves here automatically once it's fully over (7 days after its start date). Read-only — this is the historical record.</p>
+      <div style="overflow-x:auto;">
+      <table id="archiveTable">
+        <thead><tr><th>Week</th><th>Primary</th><th>Backup 1</th><th>Backup 2 / early gap</th><th>Notes</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+      <p class="note" id="archiveEmptyNote" style="display:none;">No past weeks yet.</p>
+    </div>
+  </div>
+
+  <!-- GAP & RISK -->
+  <div class="view" id="view-gaps">
+    <div class="card">
+      <h2>Leave coverage &amp; payback plan</h2>
+      <div id="leaveOverview"></div>
+    </div>
+    <div class="card">
+      <h2>Structural gaps (always-on, regardless of who's out)</h2>
+      <div id="structuralGaps"></div>
+    </div>
+    <div class="card">
+      <h2>Today's exposure</h2>
+      <div id="todayExposure"></div>
+    </div>
+    <div class="card">
+      <h2>Coverage map — 24 hours (CST)</h2>
+      <div class="timegrid" id="timegridLabels"></div>
+      <div class="barwrap" id="coverageBar"></div>
+      <p class="note">Red = nobody scheduled. Amber = single point of failure (only one person covering).</p>
+    </div>
+    <div class="card">
+      <h2>Volume overlay</h2>
+      <p class="note" style="margin-bottom:10px;">Upload a Zendesk hourly-volume CSV (columns: <code class="mono">hour</code> 0–23 and <code class="mono">volume</code>, CST) to see whether the gap windows actually see traffic.</p>
+      <input type="file" id="volumeUpload" accept=".csv">
+      <div style="margin-top:14px;"><canvas id="volumeChart" height="90"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ROSTER & SETTINGS -->
+  <div class="view" id="view-roster">
+    <div class="card">
+      <h2>Core rotation roster</h2>
+      <table id="rosterTable">
+        <thead><tr><th>Agent</th><th>Shift</th><th>Hours (CST)</th><th>Days</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div id="addAgentRow" style="margin-top:12px;"></div>
+    </div>
+    <div class="card">
+      <h2>Gap coverage &amp; weekend agents</h2>
+      <table id="gapRosterTable">
+        <thead><tr><th>Agent</th><th>Hours (CST)</th><th>Chat window</th><th>Notes</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Jason's team (APAC handoff, reference only)</h2>
+      <table>
+        <thead><tr><th>Agent</th><th>Notes</th></tr></thead>
+        <tbody id="apacTable"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="flexbetween">
+        <h2 style="margin:0;">Leave &amp; medical absences</h2>
+      </div>
+      <p class="note">Add a date range and the schedule automatically covers it — promoting the next backup up, sourcing a new Backup 2, and later handing the returning agent one of the helpers' own normal weeks as payback. Nothing here edits the rotation template; it's all computed live and reverses itself once the range ends.</p>
+      <div id="leaveForm" style="margin:12px 0;"></div>
+      <table id="leaveTable">
+        <thead><tr><th>Agent</th><th>Dates</th><th>Reason</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note" id="leaveEmptyNote" style="display:none;">No leave entries yet.</p>
+    </div>
+    <div class="card">
+      <h2>Backup &amp; data</h2>
+      <div class="flexbetween">
+        <div class="note">Export a full JSON backup, or restore from one.</div>
+        <div>
+          <button class="secondary small" id="exportBtn">Export JSON</button>
+          <button class="secondary small" id="importBtn">Import JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none;">
+        </div>
+      </div>
+    </div>
+    <div class="card" id="pinCard">
+      <h2>Edit-mode PIN</h2>
+      <div id="pinSettingArea"></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="modal-bg" id="pinModalBg">
+  <div class="modal">
+    <h3>Enter edit PIN</h3>
+    <p>Editing is gated so the schedule doesn't get changed by accident.</p>
+    <input type="password" id="pinInput" placeholder="PIN">
+    <div style="margin-top:14px; display:flex; gap:8px; justify-content:flex-end;">
+      <button class="secondary" id="pinCancel">Cancel</button>
+      <button class="primary" id="pinSubmit">Unlock</button>
+    </div>
+    <div id="pinError" style="color:var(--danger); font-size:12px; margin-top:8px;"></div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
