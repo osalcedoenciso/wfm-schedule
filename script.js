@@ -70,8 +70,12 @@ const DEFAULT_STATE = {
 
 /* ============================== PERSISTENCE ============================== */
 const STORAGE_KEY = "wfm_scheduler_v1";
+// Read-only viewer mode: used on the public GitHub Pages site (or with ?view=1).
+// Viewers always see the published snapshot in schedule.json and can never edit or save.
+const VIEW_ONLY = /\.github\.io$/.test(location.hostname) || /[?&]view=1/.test(location.search);
 let STATE = null;
 function loadState(){
+  if(VIEW_ONLY){ STATE = JSON.parse(JSON.stringify(DEFAULT_STATE)); return; }
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
     if(raw){
@@ -90,7 +94,7 @@ function loadState(){
   }catch(e){}
   STATE = JSON.parse(JSON.stringify(DEFAULT_STATE));
 }
-function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }
+function saveState(){ if(VIEW_ONLY) return; localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }
 loadState();
 
 let editMode = false;
@@ -1204,4 +1208,12 @@ function renderAll(){
 tzSelectInit();
 updateLockedTabs();
 renderAll();
+if(VIEW_ONLY){
+  // Hide editing controls and load the published schedule snapshot.
+  document.getElementById("editModeBtn").style.display = "none";
+  fetch("schedule.json", {cache:"no-store"})
+    .then(r => r.ok ? r.json() : null)
+    .then(j => { if(j){ STATE = j; if(!STATE.leaves) STATE.leaves = []; renderAll(); } })
+    .catch(()=>{});
+}
 setInterval(()=>{ renderClock(); renderLive(); if(document.getElementById("view-gaps").classList.contains("active")) renderGaps(); }, 30000);
